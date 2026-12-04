@@ -109,6 +109,23 @@ interface TrmResponse {
   fallback: boolean;
 }
 
+const BROWSER_TRM_ENDPOINT =
+  "https://www.datos.gov.co/resource/32sa-8pi3.json?$limit=1&$order=vigenciadesde%20DESC";
+
+function isTrmResponse(value: unknown): value is TrmResponse {
+  if (typeof value !== "object" || value === null) return false;
+
+  const data = value as Record<string, unknown>;
+  return (
+    typeof data.trm === "number" &&
+    Number.isFinite(data.trm) &&
+    data.trm > 0 &&
+    (typeof data.vigenciaDesde === "string" || data.vigenciaDesde === null) &&
+    typeof data.fuente === "string" &&
+    typeof data.fallback === "boolean"
+  );
+}
+
 function isValidOperation(parameters: SimulatorParameters): boolean {
   return (
     Number.isFinite(parameters.fobUsd) &&
@@ -146,32 +163,82 @@ export function Simulator() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/trm")
+    let appliedPriority = -1;
+    const controller = new AbortController();
+
+    function applyTrm(data: TrmResponse, priority: number) {
+      if (!active || priority < appliedPriority) return;
+      appliedPriority = priority;
+
+      setSpotTrm(data.trm);
+      const effectiveDate =
+        data.vigenciaDesde && !Number.isNaN(Date.parse(data.vigenciaDesde))
+          ? new Intl.DateTimeFormat("es-CO", { timeZone: "UTC" }).format(
+              new Date(data.vigenciaDesde),
+            )
+          : null;
+      setTrmSource(
+        effectiveDate
+          ? `${data.fuente} · vigencia ${effectiveDate}`
+          : data.fuente,
+      );
+      setTrmFallback(data.fallback);
+    }
+
+    fetch("/api/trm", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error("No fue posible consultar la TRM.");
-        return (await response.json()) as TrmResponse;
+        const data: unknown = await response.json();
+        if (!isTrmResponse(data)) throw new Error("La respuesta de TRM no es válida.");
+        return data;
       })
-      .then((data) => {
-        if (!active) return;
-        setSpotTrm(data.trm);
-        const effectiveDate = data.vigenciaDesde
-          ? new Intl.DateTimeFormat("es-CO").format(new Date(data.vigenciaDesde))
-          : null;
-        setTrmSource(
-          effectiveDate
-            ? `${data.fuente} · vigencia ${effectiveDate}`
-            : data.fuente,
-        );
-        setTrmFallback(data.fallback);
-      })
+      .then((data) => applyTrm(data, data.fallback ? 0 : 1))
       .catch(() => {
-        if (!active) return;
-        setTrmSource("Valor de respaldo · 4.250 COP/USD");
-        setTrmFallback(true);
+        applyTrm(
+          {
+            trm: 4_250,
+            vigenciaDesde: null,
+            fuente: "Respaldo fijo · sin conexión",
+            fallback: true,
+          },
+          0,
+        );
       });
+
+    fetch(BROWSER_TRM_ENDPOINT, {
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("No fue posible consultar la TRM oficial.");
+        const records: unknown = await response.json();
+        if (!Array.isArray(records)) throw new Error("La fuente oficial no entregó registros.");
+
+        const latest = records[0] as Record<string, unknown> | undefined;
+        const trm = Number(latest?.valor);
+        if (!Number.isFinite(trm) || trm <= 0) {
+          throw new Error("La fuente oficial no entregó un valor TRM válido.");
+        }
+
+        applyTrm(
+          {
+            trm,
+            vigenciaDesde:
+              typeof latest?.vigenciadesde === "string"
+                ? latest.vigenciadesde
+                : null,
+            fuente: "Datos Abiertos Colombia · consulta directa",
+            fallback: false,
+          },
+          2,
+        );
+      })
+      .catch(() => undefined);
 
     return () => {
       active = false;
+      controller.abort();
     };
   }, []);
 
@@ -250,7 +317,11 @@ export function Simulator() {
           >
             <span
               className={`status-dot ${trmFallback ? "status-muted" : ""}`}
-              title={trmFallback ? "TRM de respaldo: 4.250 COP/USD" : trmSource}
+              title={
+                trmFallback
+                  ? `Tasa de referencia: ${formatTrm(spotTrm)} COP/USD · ${trmSource}`
+                  : trmSource
+              }
             />
             <span>USD / COP</span>
             <strong>{formatTrm(spotTrm)}</strong>
