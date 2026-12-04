@@ -10,7 +10,7 @@ import { LandedCostBreakdown } from "./LandedCostBreakdown";
 import { MarginHistogram } from "./MarginHistogram";
 import { MetricCard } from "./MetricCard";
 import { ParameterPanel, type ImportCase, type SimulatorParameters } from "./ParameterPanel";
-import { MethodologyNotes } from "./MethodologyNotes";
+import { MethodologyDialog } from "./MethodologyNotes";
 import { SensitivityTable } from "./SensitivityTable";
 import { formatCop, formatTrm, numberFormatter } from "./finance-format";
 
@@ -19,6 +19,8 @@ const CASES: ImportCase[] = [
     id: "computo-847130",
     name: "Spot sin cobertura · Subpartida 8471.30 · Equipos Cómputo (Miami → Bogotá Aéreo)",
     description: "El precio de venta deja una ganancia amplia. Como el pago es pronto y el modelo supone poca variación del dólar, no hace falta fijar su precio por adelantado.",
+    strategy: "Spot 100%",
+    strategyTone: "spot",
     unitLabel: "equipos",
     unitSingular: "equipo",
     parameters: {
@@ -40,6 +42,8 @@ const CASES: ImportCase[] = [
     id: "autopartes-870899",
     name: "Forward 50% / Spot 50% · Subpartida 8708.99 · Autopartes (Ningbo → Buenaventura)",
     description: "Si el dólar sube, la compra cuesta más. Fijar hoy el precio para la mitad limita ese aumento; la otra mitad podría costar menos si el dólar baja.",
+    strategy: "Forward 50/50",
+    strategyTone: "partial",
     unitLabel: "unidades",
     unitSingular: "unidad",
     parameters: {
@@ -61,6 +65,8 @@ const CASES: ImportCase[] = [
     id: "calzado-640399",
     name: "Forward 100% · Subpartida 6403.99 · Calzado Técnico (Guayaquil → Ipiales / Bogotá)",
     description: "El dólar podría subir lo suficiente para eliminar la ganancia. Fijar hoy el precio para toda la compra evita esa incertidumbre, pero no permite ahorrar si el dólar baja.",
+    strategy: "Forward 100%",
+    strategyTone: "full",
     unitLabel: "pares",
     unitSingular: "par",
     parameters: {
@@ -82,6 +88,8 @@ const CASES: ImportCase[] = [
     id: "polietileno-390110",
     name: "Inviable · Subpartida 3901.10 · Polietileno Industrial (Houston → Cartagena)",
     description: "Aun fijando hoy el precio del dólar, la venta no alcanzaría para cubrir el costo de la compra. Renegocia el precio de venta o los costos antes de importar.",
+    strategy: "Inviable",
+    strategyTone: "inviable",
     unitLabel: "toneladas",
     unitSingular: "tonelada",
     parameters: {
@@ -329,6 +337,7 @@ export function Simulator() {
           </div>
           <div className="topbar-divider" />
           <span className="source-status">{trmSource}</span>
+          <MethodologyDialog />
           <span className="live-badge"><i /> MODELO ACTIVO</span>
         </div>
       </header>
@@ -366,28 +375,49 @@ export function Simulator() {
                   tone="teal"
                 />
                 <MetricCard
-                  label="Margen neto esperado"
+                  label="Margen neto esperado · Spot"
                   value={`${numberFormatter.format(results.simulation.expectedMarginPct)}%`}
-                  detail={`Spot · Forward ${numberFormatter.format(results.forward.fixedNetMarginPct)}%`}
+                  detail="Promedio de 2.000 escenarios"
                   tone="blue"
+                  status={results.simulation.expectedMarginPct >= 0 ? "Spot positivo" : "Spot en pérdida"}
+                  statusTone={results.simulation.expectedMarginPct >= 0 ? "positive" : "negative"}
+                />
+                <MetricCard
+                  label="Margen fijo · Forward 100%"
+                  value={`${numberFormatter.format(results.forward.fixedNetMarginPct)}%`}
+                  detail={`NDF a ${formatTrm(results.forward.forwardRate)} COP/USD`}
+                  tone="forward"
                 />
                 <MetricCard
                   label="Puntos forward (+COP/USD)"
                   value={`${results.forward.forwardPointsCop >= 0 ? "+" : ""}${formatTrm(results.forward.forwardPointsCop)}`}
                   detail={`NDF ${formatTrm(results.forward.forwardRate)} · Spot ${formatTrm(spotTrm)}`}
                   tone="forward"
+                  labelTooltip="Diferencia entre la tasa NDF y la TRM Spot. Indica cuántos pesos adicionales por dólar cuesta fijar hoy el tipo de cambio."
                 />
                 <MetricCard
                   label="TRM de equilibrio"
-                  value={results.breakEvenTrm === null ? "N/D" : `${formatTrm(results.breakEvenTrm)} COP/USD`}
-                  detail="TRM con margen neto igual a 0%"
+                  value={results.breakEvenTrm === null ? "N/D" : formatTrm(results.breakEvenTrm)}
+                  detail="COP/USD · margen neto igual a 0%"
                   tone="amber"
+                  labelTooltip="Nivel de TRM en el que el margen de la operación llega a cero. Si la tasa supera ese punto, la variación cambiaria puede consumir la ganancia."
+                  status={
+                    results.breakEvenTrm === null
+                      ? undefined
+                      : `${numberFormatter.format(((results.breakEvenTrm - spotTrm) / spotTrm) * 100)}% vs. Spot`
+                  }
+                  statusTone={
+                    results.breakEvenTrm !== null && results.breakEvenTrm > spotTrm
+                      ? "positive"
+                      : "caution"
+                  }
                 />
                 <MetricCard
                   label="CFaR 95%"
                   value={formatCop(results.simulation.cashFlowAtRisk95Cop)}
                   detail="Sobrecosto P95 frente al Spot"
                   tone="red"
+                  labelTooltip="Sobrecosto en pesos del percentil 95 de los escenarios simulados frente al costo Spot. Es una medida de riesgo, no una pérdida garantizada."
                 />
               </div>
 
@@ -450,11 +480,6 @@ export function Simulator() {
                 forwardMarginPct={results.forward.fixedNetMarginPct}
               />
 
-              <footer className="model-footnote">
-                <span>GBM · μ = Banrep − Fed · Base 360 días · CFaR P95 vs. Spot</span>
-                <span>Escenarios modelados · Paridad cubierta · Modelo indicativo, no cotización</span>
-              </footer>
-              <MethodologyNotes />
             </>
           ) : (
             <div className="validation-message" role="alert">

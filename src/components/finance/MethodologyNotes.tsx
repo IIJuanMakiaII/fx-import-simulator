@@ -1,59 +1,134 @@
-import { Icon } from "./Icon";
+"use client";
 
-export function MethodologyNotes() {
+import { BookOpen } from "lucide-react";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Separator } from "@/components/ui/separator";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
+
+export function MethodologyDialog() {
   return (
-    <section className="methodology-block">
-      <details>
-        <summary>
-          <span>Metodología y Supuestos Cuantitativos</span>
-          <Icon name="arrowDown" size={15} />
-        </summary>
-        <div className="methodology-content">
-          <article>
-            <h3>Liquidación aduanera</h3>
-            <p>
-              CIF en USD = FOB + flete + seguro; CIF en COP = CIF USD × TRM.
-              El arancel se calcula sobre CIF en COP. La base gravable del IVA
-              modelada es CIF + arancel y el IVA es 19% de esa base. El costo
-              puesto en bodega suma CIF, arancel y gastos locales; agrega el IVA
-              solo cuando se desmarca «IVA descontable».
-            </p>
-          </article>
-          <article>
-            <h3>Proyección cambiaria</h3>
-            <p>
-              El GBM proyecta la TRM terminal como S₀ × exp[(μ − σ²/2) × T/360
-              + σ × √(T/360) × Z], con Z estándar obtenido por Box–Muller.
-              μ se aproxima por la diferencia entre las tasas ingresadas de
-              Banrep y Fed/SOFR; σ es la volatilidad anualizada. Se usan 2.000
-              escenarios con semilla fija para hacer reproducible la comparación.
-              El CFaR es el percentil 95 del sobrecosto frente al costo Spot,
-              limitado a cero si el percentil resulta favorable.
-              La tabla de sensibilidad usa Spot como base y calcula TRM a −1σ,
-              Spot, +1σ, +2σ y +3σ según la volatilidad acumulada del plazo:
-              Spot × exp(z × σ × √(T/360)). Luego cruza esos niveles con
-              aumentos de 15% y 30% en flete y gastos locales.
-            </p>
-          </article>
-          <article>
-            <h3>Forward NDF y puntos</h3>
-            <p>
-              La tasa indicativa aplica paridad cubierta con tasas simples:
-              F₀ = S₀ × [1 + rCOP × (T/360)] / [1 + rUSD × (T/360)].
-              Los puntos forward en COP/USD son F₀ − S₀; con Banrep por encima
-              de Fed/SOFR, la prima se suma al Spot. El margen fijo supone que
-              toda la exposición USD se cubre a esa tasa y no incluye basis,
-              spreads, comisiones, garantías ni riesgo de contraparte.
-            </p>
-          </article>
-          <p className="methodology-caveat">
-            Los casos y la sensibilidad son referencias de análisis, no una
-            liquidación DIAN ni una cotización. La subpartida, el país de origen,
-            la ruta logística y el tratamiento del IVA deben validarse para cada
-            operación; el IVA descontable depende de la situación tributaria del importador.
-          </p>
-        </div>
-      </details>
-    </section>
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          className="methodology-trigger"
+          aria-label="Abrir metodología y fórmulas"
+        >
+          <BookOpen aria-hidden="true" />
+          <span>Metodología y fórmulas</span>
+        </Button>
+      </DialogTrigger>
+      <DialogContent
+        className="methodology-dialog-content"
+        aria-describedby="methodology-description"
+      >
+        <DialogHeader className="methodology-dialog-header">
+          <Badge variant="outline" className="methodology-dialog-badge">
+            Modelo indicativo · base 360 días
+          </Badge>
+          <DialogTitle>Metodología y fórmulas</DialogTitle>
+          <DialogDescription id="methodology-description">
+            Supuestos y ecuaciones que sustentan el costeo, la proyección cambiaria y la cobertura NDF.
+          </DialogDescription>
+        </DialogHeader>
+
+        <Separator className="methodology-separator" />
+
+        <Tabs defaultValue="customs" className="methodology-tabs">
+          <TabsList className="methodology-tabs-list" aria-label="Secciones de metodología">
+            <TabsTrigger value="customs">Liquidación aduanera</TabsTrigger>
+            <TabsTrigger value="gbm">Proyección GBM</TabsTrigger>
+            <TabsTrigger value="forward">Forward NDF</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="customs" className="methodology-tab-content">
+            <section className="methodology-section">
+              <div>
+                <h3>Cascada de nacionalización</h3>
+                <p>
+                  El arancel se aplica sobre el valor CIF convertido a pesos colombianos. La base gravable del IVA suma CIF y arancel; el costo incorpora el IVA únicamente cuando no es descontable.
+                </p>
+              </div>
+              <pre><code>{`CIF_USD = FOB_USD + Flete_USD + Seguro_USD
+CIF_COP = CIF_USD × TRM
+Arancel_COP = CIF_COP × (arancelPct / 100)
+Base_IVA_COP = CIF_COP + Arancel_COP
+IVA_COP = Base_IVA_COP × 0,19
+Landed_Cost_COP = CIF_COP + Arancel_COP
+                  + Gastos_Locales_COP
+                  + (IVA descontable ? 0 : IVA_COP)
+Costo_Unitario_COP = Landed_Cost_COP / unidades
+Margen_Neto_Pct = (precioVenta − costoUnitario)
+                  / precioVenta × 100`}</code></pre>
+            </section>
+          </TabsContent>
+
+          <TabsContent value="gbm" className="methodology-tab-content">
+            <section className="methodology-section">
+              <div>
+                <h3>Escenarios de TRM a vencimiento</h3>
+                <p>
+                  El movimiento browniano geométrico genera 2.000 TRM terminales. La variable Z se obtiene mediante Box–Muller; el drift μ corresponde al diferencial de tasas ingresado y la volatilidad σ es anualizada.
+                </p>
+              </div>
+              <pre><code>{`S_T = S_0 × exp[(μ − 0,5 × σ²) × (T/360)
+                + σ × √(T/360) × Z]
+Z ~ N(0, 1)
+Margen_i = margen neto calculado a TRM_i
+Pérdida = escenarios con Margen_i < 0 / 2.000
+CFaR_95 = max(0, percentil_95(sobrecosto vs. Spot))`}</code></pre>
+              <p>
+                La matriz de sensibilidad cruza shocks de TRM dependientes del plazo y la volatilidad con aumentos de 15% y 30% en flete y gastos locales.
+              </p>
+            </section>
+          </TabsContent>
+
+          <TabsContent value="forward" className="methodology-tab-content">
+            <section className="methodology-section">
+              <div>
+                <h3>Paridad cubierta de tasas</h3>
+                <p>
+                  La tasa NDF indicativa se calcula con tasas simples en COP y USD. Los puntos forward son la diferencia entre la tasa pactada y la TRM Spot; el margen garantizado se recalcula a la tasa forward para toda la exposición cubierta.
+                </p>
+              </div>
+              <pre><code>{`F_0 = S_0 × [1 + r_COP × (T/360)]
+            / [1 + r_USD × (T/360)]
+Puntos_Forward = F_0 − S_0
+Margen_Forward = margen neto evaluado a TRM = F_0`}</code></pre>
+              <p>
+                El cálculo no incluye basis, spreads, comisiones, garantías ni riesgo de contraparte. No representa una cotización bancaria.
+              </p>
+            </section>
+          </TabsContent>
+        </Tabs>
+
+        <Separator className="methodology-separator" />
+
+        <Accordion type="single" collapsible className="methodology-limitations">
+          <AccordionItem value="limitations">
+            <AccordionTrigger>Alcances y limitaciones del modelo</AccordionTrigger>
+            <AccordionContent>
+              Los casos y la sensibilidad son referencias de análisis, no una liquidación DIAN ni una cotización. La subpartida, el país de origen, la ruta logística y el tratamiento del IVA deben validarse para cada operación; la procedencia y descontabilidad del IVA dependen de la situación tributaria del importador.
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
+      </DialogContent>
+    </Dialog>
   );
 }
