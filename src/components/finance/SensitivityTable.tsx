@@ -52,7 +52,7 @@ export function SensitivityTable({
   });
 
   return (
-    <section className="sensitivity-panel" aria-labelledby="sensitivity-title">
+    <section className="panel" aria-labelledby="sensitivity-title">
       <div className="section-heading">
         <div>
           <h2 id="sensitivity-title">Sensibilidad del margen neto</h2>
@@ -60,13 +60,12 @@ export function SensitivityTable({
             La TRM de estrés cambia con el plazo ({days} días) y la volatilidad ({annualVolatilityPct}%); también se prueba un alza de 15% y 30% en flete y gastos.
           </p>
         </div>
-        <span className="panel-unit">TRM × COSTOS</span>
       </div>
-      <div className="sensitivity-scroll">
+      <div className="table-scroll" tabIndex={0} role="region" aria-label="Matriz de sensibilidad">
         <table className="sensitivity-table">
           <thead>
             <tr>
-              <th scope="col">TRM de liquidación</th>
+              <th scope="col">TRM (COP/USD)</th>
               {costShocks.map((shock) => (
                 <th scope="col" key={shock.label}>{shock.label}</th>
               ))}
@@ -77,7 +76,7 @@ export function SensitivityTable({
               <tr key={standardDeviations}>
                 <th scope="row">
                   <span>{label}</span>
-                  <small>{numberFormatter.format(trm)} COP/USD</small>
+                  <small>{numberFormatter.format(trm)}</small>
                 </th>
                 {margins.map((margin, index) => (
                   <td
@@ -93,7 +92,7 @@ export function SensitivityTable({
           </tbody>
         </table>
       </div>
-      <div className="sensitivity-legend" aria-label="Convención de colores">
+      <div className="sensitivity-legend">
         <span><i className="sensitivity-swatch sensitivity-healthy" /> Margen ≥ 10%</span>
         <span><i className="sensitivity-swatch sensitivity-tight" /> Margen entre 0% y 10%</span>
         <span><i className="sensitivity-swatch sensitivity-loss" /> Pérdida &lt; 0%</span>
