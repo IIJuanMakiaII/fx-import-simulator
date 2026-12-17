@@ -15,8 +15,8 @@
 
 - **TRM Spot en vivo con respaldo automático:** Consulta la tasa oficial publicada en **Datos Abiertos Colombia** vía API interna (`/api/trm`). Si la fuente externa no responde o entrega datos inválidos, utiliza un respaldo de `4.250 COP/USD` e indica explícitamente el estado en pantalla.
 - **Cascada aduanera colombiana auditable:** Modela paso a paso el costo nacionalizado y permite inspeccionarlo desde el modal **"Ver cascada aduanera detallada"**:
-  $$\text{CIF}_{\text{USD}} = \text{FOB}_{\text{USD}} + \text{Flete}_{\text{USD}} + \text{Seguro}_{\text{USD}}$$
-  $$\text{Costo en Bodega} = \text{CIF}_{\text{COP}} + \text{Arancel} + \text{IVA} + \text{Gastos Locales}$$
+  - `CIF (USD) = FOB (USD) + Flete (USD) + Seguro (USD)`
+  - `Costo en Bodega (COP) = CIF (COP) + Arancel + IVA + Gastos Locales`
 - **Motor estocástico Monte Carlo (GBM):** Ejecuta **2.000 trayectorias** de TRM ajustadas por horizonte (**30, 60, 90, 180 y 360 días**) y volatilidad anualizada, calculando margen neto esperado, **TRM de equilibrio**, probabilidad de pérdida, histograma de distribución de márgenes y **CFaR 95%** (*Cash Flow at Risk* al 95% de confianza).
 - **Comparativa de estrategias de cobertura:** Evalúa **Spot sin cobertura**, **Forward 50% / Spot 50%**, **Forward 100%** y detección de **operación inviable**, actualizando la recomendación en tiempo real.
 - **Pruebas de estrés:** Cruza el margen frente a variaciones de TRM y sobrecostos del **+15%** y **+30%** en fletes internacionales y gastos locales.
@@ -33,6 +33,7 @@ src/
 ├── components/            # KPIs, histograma HTML/CSS, barra de costos y modal de cascada aduanera
 └── lib/
     └── finance/           # Cascada aduanera, Forward NDF, simulación Monte Carlo GBM y CFaR 95%
+
 ```
    
 ---
