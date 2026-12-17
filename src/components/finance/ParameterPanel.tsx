@@ -2,22 +2,6 @@
 
 import { useState } from "react";
 import type { CustomsInput } from "@/lib/finance/customs";
-import { Badge } from "@/components/ui/badge";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs";
-import { Icon } from "./Icon";
 
 export interface SimulatorParameters extends CustomsInput {
   days: number;
@@ -38,11 +22,9 @@ export interface ImportCase {
 }
 
 interface ParameterPanelProps {
-  cases: ImportCase[];
-  selectedCaseId: string;
+  isCustom: boolean;
   activeCase: ImportCase;
   parameters: SimulatorParameters;
-  onSelectCase: (caseId: string) => void;
   onChange: <K extends keyof SimulatorParameters>(
     key: K,
     value: SimulatorParameters[K],
@@ -164,218 +146,75 @@ function RangeField({
         value={value}
         onChange={(event) => onChange(Number(event.currentTarget.value))}
       />
-      <span className="range-ends tabular-nums">
-        <span>
-          {min}
-          {suffix}
-        </span>
-        <span>
-          {max}
-          {suffix}
-        </span>
-      </span>
     </label>
   );
 }
 
-function scenarioTitle(name: string): string {
-  return name.replace(/^[^·]+·\s*/, "");
-}
-
 export function ParameterPanel({
-  cases,
-  selectedCaseId,
+  isCustom,
   activeCase,
   parameters,
-  onSelectCase,
   onChange,
 }: ParameterPanelProps) {
-  const isCustom = selectedCaseId === "personalizado";
-  const selectedCase = isCustom
-    ? activeCase
-    : cases.find((scenario) => scenario.id === selectedCaseId) ?? activeCase;
-  const selectedStrategy = isCustom ? "Personalizado" : selectedCase.strategy;
-  const selectedStrategyTone = isCustom ? "custom" : selectedCase.strategyTone;
+  const [, subheading = "", route = ""] = activeCase.name.split(" · ");
 
   return (
-    <aside className="parameter-panel" aria-label="Parámetros de importación">
-      <div className="panel-title-row">
-        <div>
-          <h2>Parámetros</h2>
-          <p>Define la operación y el horizonte de riesgo.</p>
-        </div>
-        <span className="panel-title-icon">
-          <Icon name="activity" />
-        </span>
+    <aside className="parameter-panel" id="parametros" aria-label="Parámetros de importación">
+      <div className="case-summary">
+        <h2>{route}</h2>
+        <p className="case-code">{subheading}</p>
+        <p>
+          {isCustom && <strong>Cifras editadas. </strong>}
+          {activeCase.description}
+        </p>
       </div>
 
-      <label className="field case-field">
-        <span className="field-label">Caso de importación</span>
-        <Select value={selectedCaseId} onValueChange={onSelectCase}>
-          <SelectTrigger className="case-select-trigger" aria-label="Caso de importación">
-            <SelectValue className="case-select-value">
-              {scenarioTitle(selectedCase.name)}
-            </SelectValue>
-            <Badge variant="outline" className={`strategy-badge strategy-${selectedStrategyTone}`}>
-              {selectedStrategy}
-            </Badge>
-          </SelectTrigger>
-          <SelectContent className="case-select-content" position="popper" align="start">
-            {isCustom && (
-              <SelectItem value="personalizado">
-                <span className="select-case-option">
-                  <span>Escenario personalizado</span>
-                  <Badge variant="outline" className="strategy-badge strategy-custom">
-                    Personalizado
-                  </Badge>
-                </span>
-              </SelectItem>
-            )}
-            {cases.map((scenario) => (
-              <SelectItem key={scenario.id} value={scenario.id}>
-                <span className="select-case-option">
-                  <span>{scenarioTitle(scenario.name)}</span>
-                  <Badge
-                    variant="outline"
-                    className={`strategy-badge strategy-${scenario.strategyTone}`}
-                  >
-                    {scenario.strategy}
-                  </Badge>
-                </span>
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </label>
-      <p className="case-description">
-        {isCustom
-          ? `Configuración editada · ${selectedCase.description}`
-          : selectedCase.description}
-      </p>
+      <fieldset className="parameter-group">
+        <legend>Mercancía en USD</legend>
+        <div className="field-grid">
+          <NumberField label="FOB" prefix="USD" value={parameters.fobUsd} onChange={(value) => onChange("fobUsd", value)} />
+          <NumberField label="Flete" prefix="USD" value={parameters.freightUsd} onChange={(value) => onChange("freightUsd", value)} />
+          <NumberField label="Seguro" prefix="USD" value={parameters.insuranceUsd} onChange={(value) => onChange("insuranceUsd", value)} />
+          <NumberField label="Arancel" suffix="%" value={parameters.tariffPct} onChange={(value) => onChange("tariffPct", value)} />
+        </div>
+      </fieldset>
 
-      <Separator className="parameter-divider" />
-
-      <Tabs defaultValue="operation" className="parameter-tabs">
-        <TabsList className="parameter-tabs-list" aria-label="Categorías de parámetros">
-          <TabsTrigger value="operation" className="parameter-tab-trigger">
-            Operación y costos
-          </TabsTrigger>
-          <TabsTrigger value="risk" className="parameter-tab-trigger">
-            Riesgo y tasas
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="operation" className="parameter-tab-content">
-          <div className="parameter-section parameter-section-first">
-            <h3>Valor de la mercancía</h3>
-            <div className="field-grid">
-              <NumberField
-                label="FOB"
-                prefix="USD"
-                value={parameters.fobUsd}
-                onChange={(value) => onChange("fobUsd", value)}
-              />
-              <NumberField
-                label="Flete"
-                prefix="USD"
-                value={parameters.freightUsd}
-                onChange={(value) => onChange("freightUsd", value)}
-              />
-              <NumberField
-                label="Seguro"
-                prefix="USD"
-                value={parameters.insuranceUsd}
-                onChange={(value) => onChange("insuranceUsd", value)}
-              />
-              <NumberField
-                label="Arancel"
-                value={parameters.tariffPct}
-                suffix="%"
-                onChange={(value) => onChange("tariffPct", value)}
-              />
-            </div>
-          </div>
-
-          <div className="parameter-section">
-            <h3>Costos y venta</h3>
-            <div className="field-grid">
-              <NumberField
-                label="Gastos locales"
-                prefix="COP"
-                value={parameters.localCostsCop}
-                onChange={(value) => onChange("localCostsCop", value)}
-              />
-              <NumberField
-                label="Cantidad"
-                value={parameters.units}
-                suffix={selectedCase.unitLabel}
-                onChange={(value) => onChange("units", Math.max(1, Math.round(value)))}
-              />
-              <NumberField
-                label={`Precio por ${selectedCase.unitSingular}`}
-                prefix="COP"
-                value={parameters.sellingPriceUnitCop}
-                onChange={(value) => onChange("sellingPriceUnitCop", value)}
-              />
-            </div>
-            <label className="toggle-row">
-              <span>
-                <strong>IVA descontable</strong>
-                <small>No se incorpora al costo puesto en bodega</small>
-              </span>
-              <input
-                type="checkbox"
-                role="switch"
-                aria-label="IVA descontable"
-                checked={parameters.ivaDescontable}
-                onChange={(event) => onChange("ivaDescontable", event.currentTarget.checked)}
-              />
-            </label>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="risk" className="parameter-tab-content">
-          <div className="parameter-section parameter-section-first risk-section">
-            <h3>Riesgo de mercado</h3>
-            <RangeField
-              label="Plazo"
-              value={parameters.days}
-              min={30}
-              max={180}
-              suffix=" días"
-              onChange={(value) => onChange("days", value)}
+      <fieldset className="parameter-group">
+        <legend>Nacionalización y venta</legend>
+        <div className="field-grid">
+          <NumberField
+            label={`Cantidad (${activeCase.unitLabel})`}
+            value={parameters.units}
+            onChange={(value) => onChange("units", Math.max(1, Math.round(value)))}
+          />
+          <NumberField
+            label={`Precio por ${activeCase.unitSingular}`}
+            prefix="COP"
+            value={parameters.sellingPriceUnitCop}
+            onChange={(value) => onChange("sellingPriceUnitCop", value)}
+          />
+          <NumberField label="Gastos locales" prefix="COP" value={parameters.localCostsCop} onChange={(value) => onChange("localCostsCop", value)} />
+          <label className="toggle-field">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={parameters.ivaDescontable}
+              onChange={(event) => onChange("ivaDescontable", event.currentTarget.checked)}
             />
-            <RangeField
-              label="Volatilidad anualizada"
-              value={parameters.annualVolatilityPct}
-              min={1}
-              max={35}
-              suffix="%"
-              onChange={(value) => onChange("annualVolatilityPct", value)}
-            />
-          </div>
+            <span>IVA descontable</span>
+          </label>
+        </div>
+      </fieldset>
 
-          <div className="parameter-section rate-section">
-            <h3>Tasas para el forward</h3>
-            <div className="field-grid">
-              <NumberField
-                label="Tasa Banrep"
-                value={parameters.copRatePct}
-                suffix="%"
-                minimumFractionDigits={2}
-                onChange={(value) => onChange("copRatePct", value)}
-              />
-              <NumberField
-                label="Fed / SOFR"
-                value={parameters.usdRatePct}
-                suffix="%"
-                minimumFractionDigits={2}
-                onChange={(value) => onChange("usdRatePct", value)}
-              />
-            </div>
-          </div>
-        </TabsContent>
-      </Tabs>
+      <fieldset className="parameter-group">
+        <legend>Riesgo y tasas</legend>
+        <RangeField label="Plazo" value={parameters.days} min={30} max={360} suffix=" días" onChange={(value) => onChange("days", value)} />
+        <RangeField label="Volatilidad anualizada" value={parameters.annualVolatilityPct} min={1} max={35} suffix="%" onChange={(value) => onChange("annualVolatilityPct", value)} />
+        <div className="field-grid">
+          <NumberField label="Tasa Banrep" suffix="%" minimumFractionDigits={2} value={parameters.copRatePct} onChange={(value) => onChange("copRatePct", value)} />
+          <NumberField label="Fed / SOFR" suffix="%" minimumFractionDigits={2} value={parameters.usdRatePct} onChange={(value) => onChange("usdRatePct", value)} />
+        </div>
+      </fieldset>
     </aside>
   );
 }

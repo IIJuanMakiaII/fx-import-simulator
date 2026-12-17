@@ -1,17 +1,25 @@
-# Visual system — FX / Importaciones
+# Sistema visual — FX / Importaciones
 
-## Surface and mode
+Mesa cuantitativa clara y editorial, alineada con `cargo-working-capital-optimizer`. Solo tema claro.
 
-Operational terminal for importers and finance teams comparing USD/COP spot exposure with an NDF hedge before committing an import order.
+## Color
 
-## Direction
+- Papel `#F4F6F8`, paneles `#FFFFFF`, líneas `1px #D8DEE6`. Sin sombras ni degradados.
+- Tinta `#0F172A`, secundaria `#475569`. Borde de controles `#7B8798`.
+- Azul `#0369A1`: margen esperado, forward NDF, puntos forward y estado activo.
+- Naranja: `#EA580C` en rellenos (cola adversa, CFaR) y `#9A3412` en texto.
+- Esmeralda `#15803D`: márgenes positivos.
 
-A restrained carbon-and-mineral palette treats the screen as a working treasury instrument: dark blue-green surfaces, fine graphite dividers, and precise tabular figures. Geist remains the interface face already shipped by the app; tabular figures use its mono companion. Reading roles use a 14px floor for explanatory copy and a 12px floor for compact controls and technical labels, with brighter secondary text for dark-surface legibility. Mint marks spot-market data and positive operating states; amber identifies the forward and break-even threshold; muted red is reserved for loss and tail-risk values.
+Ningún estado se comunica solo con color: siempre lleva texto.
 
-## Composition
+## Tipografía
 
-The desktop workspace keeps editable import assumptions in a narrow left rail and the decision evidence in a wider analytical field. Five compact, icon-free measures lead into a margin-distribution chart, cost composition, and two-way FX/cost stress table before the recommendation. An expandable quantitative note records model mechanics and limitations. On smaller screens the analytical view precedes the parameter rail, keeping the decision visible before the detailed inputs.
+Archivo para títulos y cifras (`tabular-nums`). IBM Plex Mono para TRM, subpartidas, puntos forward, campos y tablas. Mínimo 12px.
 
-## Interaction
+## Composición
 
-Three Colombian import references expose their tariff subheading and logistics route; all editable values use Colombian number grouping and explicit COP/USD units. Editing a reference marks the operation as custom without losing its quantity basis. The dashboard recalculates locally, while the official TRM endpoint supplies the current spot reference or visibly identifies the fallback. Forward points sit beside the NDF rate, and risk thresholds are stated beside the recommendation rather than hidden in the model.
+Cabecera única con escenario, horizonte (30/60/90/180/360 días) y TRM spot. Debajo, parámetros compactos a la izquierda y análisis a la derecha: CFaR 95%, margen esperado, TRM de equilibrio y costo en bodega; franja forward con la cascada aduanera; recomendación; histograma; composición del costo; sensibilidad. Bajo 960px hay una sola columna y el análisis va primero.
+
+## Histograma
+
+Barras esmeralda para margen positivo, naranja para el 5% peor de los escenarios y naranja oscuro para pérdida. Líneas: margen esperado (continua azul), forward (discontinua azul), percentil 5 (punteada) y equilibrio 0% (tinta).

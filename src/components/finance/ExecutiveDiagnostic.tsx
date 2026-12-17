@@ -51,8 +51,8 @@ export function ExecutiveDiagnostic({
         : "diagnostic-tag-critical";
   const icon = level === 1 ? "trend" : level === 2 ? "shield" : "warning";
   const forwardOutcome = forwardMarginPct < 0
-    ? `La venta no alcanzaría a cubrir el costo y la pérdida sería ${numberFormatter.format(Math.abs(forwardMarginPct))}% del precio de venta.`
-    : "La venta apenas cubriría el costo, sin dejar ganancia.";
+    ? `la venta no alcanzaría a cubrir el costo y la pérdida sería ${numberFormatter.format(Math.abs(forwardMarginPct))}% del precio de venta.`
+    : "la venta apenas cubriría el costo, sin dejar ganancia.";
   const description = level === 1
     ? `En los 2.000 escenarios simulados, la venta alcanza para cubrir los costos. En uno desfavorable, la compra podría encarecerse unos ${formatCop(cashFlowAtRisk95Cop)} (${numberFormatter.format(cfarPctSobreCosto)}% del costo de hoy). Con estos datos, no hace falta pagar por un contrato para fijar el precio del dólar. La simulación es una estimación, no una garantía.`
     : level === 2

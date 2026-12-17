@@ -4,11 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import { calculateBreakEvenTrm, calculateCustoms } from "@/lib/finance/customs";
 import { calculateForwardHedge } from "@/lib/finance/hedging";
 import { simulateMonteCarlo } from "@/lib/finance/monteCarlo";
+import { CustomsCascade } from "./CustomsCascade";
 import { ExecutiveDiagnostic } from "./ExecutiveDiagnostic";
 import { Icon } from "./Icon";
 import { LandedCostBreakdown } from "./LandedCostBreakdown";
 import { MarginHistogram } from "./MarginHistogram";
-import { MetricCard } from "./MetricCard";
 import { ParameterPanel, type ImportCase, type SimulatorParameters } from "./ParameterPanel";
 import { MethodologyDialog } from "./MethodologyNotes";
 import { SensitivityTable } from "./SensitivityTable";
@@ -109,6 +109,7 @@ const CASES: ImportCase[] = [
   },
 ];
 const DEFAULT_CASE = CASES[0];
+const HORIZONS = [30, 60, 90, 180, 360];
 
 interface TrmResponse {
   trm: number;
@@ -297,180 +298,117 @@ export function Simulator() {
     setParameters(scenario.parameters);
   }
 
-  const selectedCaseName = selectedCaseId === "personalizado"
-    ? `Personalizado · ${activeCase.name}`
-    : activeCase.name;
+  const isCustom = selectedCaseId === "personalizado";
+  const horizons = HORIZONS.includes(parameters.days)
+    ? HORIZONS
+    : [...HORIZONS, parameters.days].sort((a, b) => a - b);
+  const percent = (value: number) => `${numberFormatter.format(value)}%`;
 
   return (
     <main className="app-shell">
-      <span
-        aria-hidden="true"
-        className="design-contract"
-        dangerouslySetInnerHTML={{
-          __html: "          <!-- THESIS: Decisiones de importación bajo riesgo FX, no un resumen ornamental de indicadores. OWN-WORLD: Carbón azulado, verde de mercado, ámbar de cobertura y tablas de precisión. STORY: El operador compara Spot con un NDF y decide si proteger margen. FIRST VIEWPORT: Parámetros a la izquierda; TRM, cinco métricas y distribución a la derecha. FORM: Terminal operativa de dos columnas, lectura densa y controles directos. -->",
-        }}
-      />
       <header className="topbar">
-        <div className="brand-lockup">
-          <div className="brand-mark"><Icon name="activity" size={19} /></div>
+        <div className="brand">
+          <h1>Riesgo cambiario</h1>
+          <p>Importaciones USD/COP</p>
+        </div>
+
+        <label className="header-field case-field">
+          <span>Escenario de importación</span>
+          <select value={selectedCaseId} onChange={(event) => selectCase(event.currentTarget.value)}>
+            {isCustom && <option value="personalizado">Personalizado, base {activeCase.name.split(" · ")[2]}</option>}
+            {CASES.map((scenario) => {
+              const [strategy, , route] = scenario.name.split(" · ");
+              return <option key={scenario.id} value={scenario.id}>{strategy}: {route}</option>;
+            })}
+          </select>
+        </label>
+
+        <div className="header-field horizon-field">
+          <span id="horizon-label">Horizonte en días</span>
+          <div className="segmented" role="group" aria-labelledby="horizon-label">
+            {horizons.map((days) => (
+              <button
+                type="button"
+                key={days}
+                aria-pressed={parameters.days === days}
+                onClick={() => updateParameter("days", days)}
+              >
+                {days}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="trm-badge">
+          <span className={`status-dot ${trmFallback ? "status-muted" : ""}`} aria-hidden="true" />
           <div>
-            <p className="brand-name">FX / IMPORTACIONES</p>
-            <p className="brand-subtitle">Mesa de riesgo cambiario</p>
+            <p>TRM spot <strong>{formatTrm(spotTrm)}</strong></p>
+            <small>{trmSource}</small>
           </div>
         </div>
-        <div className="topbar-right">
-          <div
-            className="market-status"
-            aria-label={`TRM spot: ${formatTrm(spotTrm)} COP por dólar. ${trmSource}`}
-          >
-            <span
-              className={`status-dot ${trmFallback ? "status-muted" : ""}`}
-              title={
-                trmFallback
-                  ? `Tasa de referencia: ${formatTrm(spotTrm)} COP/USD · ${trmSource}`
-                  : trmSource
-              }
-            />
-            <span>USD / COP</span>
-            <strong>{formatTrm(spotTrm)}</strong>
-            <small>TRM spot</small>
-          </div>
-          <div className="topbar-divider" />
-          <span className="source-status">{trmSource}</span>
-          <MethodologyDialog />
-          <span className="live-badge"><i /> MODELO ACTIVO</span>
-        </div>
+
+        <MethodologyDialog />
       </header>
 
       <div className="workspace">
-        <ParameterPanel
-          cases={CASES}
-          selectedCaseId={selectedCaseId}
-          activeCase={activeCase}
-          parameters={parameters}
-          onSelectCase={selectCase}
-          onChange={updateParameter}
-        />
-
-        <section className="analytics" aria-label="Terminal analítica">
-          <div className="page-heading">
-            <div>
-              <div className="breadcrumb">RIESGO DE IMPORTACIÓN <Icon name="chevron" size={12} /> USD/COP</div>
-              <h1>Simulador de riesgo cambiario</h1>
-              <p>{selectedCaseName} <span>·</span> Proyección estocástica de {parameters.days} días</p>
-            </div>
-            <div className="run-meta">
-              <span><Icon name="clock" size={14} /> Horizonte de análisis</span>
-              <strong>{parameters.days} días <small>/ 360</small></strong>
-            </div>
-          </div>
-
+        <section className="analytics" aria-label="Resultados">
+          <a className="button mobile-jump" href="#parametros">Editar parámetros</a>
           {results ? (
             <>
-              <div className="metrics-grid">
-                <MetricCard
-                  label={`Costo puesto en bodega / ${CASES.find((scenario) => scenario.id === selectedCaseId)?.unitLabel ?? "unidad"}`}
-                  value={formatCop(results.spotCustoms.unitCostCop)}
-                  detail={`Base Spot a ${formatTrm(spotTrm)} COP/USD`}
-                  tone="teal"
-                />
-                <MetricCard
-                  label="Margen neto esperado · Spot"
-                  value={`${numberFormatter.format(results.simulation.expectedMarginPct)}%`}
-                  detail="Promedio de 2.000 escenarios"
-                  tone="blue"
-                  status={results.simulation.expectedMarginPct >= 0 ? "Spot positivo" : "Spot en pérdida"}
-                  statusTone={results.simulation.expectedMarginPct >= 0 ? "positive" : "negative"}
-                />
-                <MetricCard
-                  label="Margen fijo · Forward 100%"
-                  value={`${numberFormatter.format(results.forward.fixedNetMarginPct)}%`}
-                  detail={`NDF a ${formatTrm(results.forward.forwardRate)} COP/USD`}
-                  tone="forward"
-                />
-                <MetricCard
-                  label="Puntos forward (+COP/USD)"
-                  value={`${results.forward.forwardPointsCop >= 0 ? "+" : ""}${formatTrm(results.forward.forwardPointsCop)}`}
-                  detail={`NDF ${formatTrm(results.forward.forwardRate)} · Spot ${formatTrm(spotTrm)}`}
-                  tone="forward"
-                  labelTooltip="Diferencia entre la tasa NDF y la TRM Spot. Indica cuántos pesos adicionales por dólar cuesta fijar hoy el tipo de cambio."
-                />
-                <MetricCard
-                  label="TRM de equilibrio"
-                  value={results.breakEvenTrm === null ? "N/D" : formatTrm(results.breakEvenTrm)}
-                  detail="COP/USD · margen neto igual a 0%"
-                  tone="amber"
-                  labelTooltip="Nivel de TRM en el que el margen de la operación llega a cero. Si la tasa supera ese punto, la variación cambiaria puede consumir la ganancia."
-                  status={
-                    results.breakEvenTrm === null
-                      ? undefined
-                      : `${numberFormatter.format(((results.breakEvenTrm - spotTrm) / spotTrm) * 100)}% vs. Spot`
-                  }
-                  statusTone={
-                    results.breakEvenTrm !== null && results.breakEvenTrm > spotTrm
-                      ? "positive"
-                      : "caution"
-                  }
-                />
-                <MetricCard
-                  label="CFaR 95%"
-                  value={formatCop(results.simulation.cashFlowAtRisk95Cop)}
-                  detail="Sobrecosto P95 frente al Spot"
-                  tone="red"
-                  labelTooltip="Sobrecosto en pesos del percentil 95 de los escenarios simulados frente al costo Spot. Es una medida de riesgo, no una pérdida garantizada."
-                />
+              <div className="kpis">
+                <article className="kpi kpi-risk">
+                  <h2>CFaR 95%</h2>
+                  <strong>{formatCop(results.simulation.cashFlowAtRisk95Cop)}</strong>
+                  <p>
+                    Sobrecosto frente al spot que solo se supera en 5% de los escenarios a {parameters.days} días
+                    {results.spotCustoms.landedCostCop > 0 && `, ${percent((results.simulation.cashFlowAtRisk95Cop / results.spotCustoms.landedCostCop) * 100)} del costo actual`}.
+                  </p>
+                </article>
+                <article className={`kpi ${results.simulation.expectedMarginPct >= 0 ? "kpi-gain" : "kpi-loss"}`}>
+                  <h2>Margen neto esperado</h2>
+                  <strong>{percent(results.simulation.expectedMarginPct)}</strong>
+                  <p>
+                    {results.simulation.expectedMarginPct >= 0 ? "Ganancia" : "Pérdida"} promedio en spot, 2.000 escenarios
+                  </p>
+                </article>
+                <article className="kpi">
+                  <h2>TRM de equilibrio</h2>
+                  <strong>{results.breakEvenTrm === null ? "N/D" : formatTrm(results.breakEvenTrm)}</strong>
+                  <p>
+                    {results.breakEvenTrm === null
+                      ? "Ninguna TRM positiva lleva el margen a 0%"
+                      : `${percent(((results.breakEvenTrm - spotTrm) / spotTrm) * 100)} frente al spot. Margen 0%`}
+                  </p>
+                </article>
+                <article className="kpi">
+                  <h2>Costo puesto en bodega</h2>
+                  <strong>{formatCop(results.spotCustoms.landedCostCop)}</strong>
+                  <p>{formatCop(results.spotCustoms.unitCostCop)} por {activeCase.unitSingular}</p>
+                </article>
               </div>
 
-              <div className="analysis-grid">
-                <section className="data-panel histogram-panel">
-                  <div className="section-heading">
-                    <div>
-                      <h2>Distribución de márgenes</h2>
-                      <p>2.000 escenarios · movimiento browniano geométrico</p>
-                    </div>
-                    <span className="panel-unit">MARGEN NETO · %</span>
+              <div className="forward-strip">
+                <dl>
+                  <div>
+                    <dt>Forward NDF 100%</dt>
+                    <dd className="mono">{formatTrm(results.forward.forwardRate)}</dd>
                   </div>
-                  <div className="chart-summary">
-                    <div>
-                      <span>Margen esperado</span>
-                      <strong>{numberFormatter.format(results.simulation.expectedMarginPct)}%</strong>
-                    </div>
-                    <div>
-                      <span>Probabilidad de pérdida</span>
-                      <strong className={results.simulation.lossProbabilityPct > 0 ? "text-caution" : ""}>
-                        {numberFormatter.format(results.simulation.lossProbabilityPct)}%
-                      </strong>
-                    </div>
+                  <div>
+                    <dt title="Tasa NDF menos TRM spot">Puntos forward</dt>
+                    <dd className="mono">{results.forward.forwardPointsCop >= 0 ? "+" : ""}{formatTrm(results.forward.forwardPointsCop)}</dd>
                   </div>
-                  <MarginHistogram
-                    bins={results.simulation.marginHistogram}
-                    forwardMarginPct={results.forward.fixedNetMarginPct}
-                    lossProbabilityPct={results.simulation.lossProbabilityPct}
-                  />
-                </section>
-
-                <section className="data-panel breakdown-panel">
-                  <div className="section-heading">
-                    <div>
-                      <h2>Composición del costo</h2>
-                      <p>Participación sobre el costo nacionalizado Spot</p>
-                    </div>
-                    <span className="panel-unit">COP · %</span>
+                  <div>
+                    <dt>Margen fijo con forward</dt>
+                    <dd className={results.forward.fixedNetMarginPct >= 0 ? "" : "text-caution"}>{percent(results.forward.fixedNetMarginPct)}</dd>
                   </div>
-                  <LandedCostBreakdown
-                    customs={results.spotCustoms}
-                    input={parameters}
-                    spotTrm={spotTrm}
-                  />
-                </section>
+                </dl>
+                <CustomsCascade
+                  customs={results.spotCustoms}
+                  input={parameters}
+                  spotTrm={spotTrm}
+                  unitSingular={activeCase.unitSingular}
+                />
               </div>
-
-              <SensitivityTable
-                customs={parameters}
-                spotTrm={spotTrm}
-                days={parameters.days}
-                annualVolatilityPct={parameters.annualVolatilityPct}
-              />
 
               <ExecutiveDiagnostic
                 lossProbabilityPct={results.simulation.lossProbabilityPct}
@@ -480,6 +418,34 @@ export function Simulator() {
                 forwardMarginPct={results.forward.fixedNetMarginPct}
               />
 
+              <section className="panel" aria-labelledby="histogram-title">
+                <div className="section-heading">
+                  <h2 id="histogram-title">Distribución de márgenes</h2>
+                  <p>2.000 escenarios de TRM, movimiento browniano geométrico</p>
+                </div>
+                <MarginHistogram
+                  bins={results.simulation.marginHistogram}
+                  scenarios={results.simulation.scenarios}
+                  expectedMarginPct={results.simulation.expectedMarginPct}
+                  forwardMarginPct={results.forward.fixedNetMarginPct}
+                  lossProbabilityPct={results.simulation.lossProbabilityPct}
+                />
+              </section>
+
+              <section className="panel" aria-labelledby="cost-title">
+                <div className="section-heading">
+                  <h2 id="cost-title">Composición del costo nacionalizado</h2>
+                  <p>Liquidado a TRM spot</p>
+                </div>
+                <LandedCostBreakdown customs={results.spotCustoms} input={parameters} spotTrm={spotTrm} />
+              </section>
+
+              <SensitivityTable
+                customs={parameters}
+                spotTrm={spotTrm}
+                days={parameters.days}
+                annualVolatilityPct={parameters.annualVolatilityPct}
+              />
             </>
           ) : (
             <div className="validation-message" role="alert">
@@ -491,6 +457,13 @@ export function Simulator() {
             </div>
           )}
         </section>
+
+        <ParameterPanel
+          isCustom={isCustom}
+          activeCase={activeCase}
+          parameters={parameters}
+          onChange={updateParameter}
+        />
       </div>
     </main>
   );

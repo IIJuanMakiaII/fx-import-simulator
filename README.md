@@ -79,7 +79,7 @@ El motor prioriza la viabilidad del Forward: si fijar el dólar deja margen meno
 
 - Next.js 16 App Router y TypeScript
 - React 19, Tailwind CSS 4
-- Recharts y Lucide React
+- Lucide React y componentes shadcn/ui
 
 Requiere Node.js compatible con Next.js 16 y npm:
 

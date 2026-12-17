@@ -27,7 +27,7 @@ export function MethodologyDialog() {
         <Button
           variant="outline"
           size="sm"
-          className="methodology-trigger"
+          className="button methodology-trigger"
           aria-label="Abrir metodología y fórmulas"
         >
           <BookOpen aria-hidden="true" />
